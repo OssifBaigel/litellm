@@ -3465,6 +3465,7 @@ if MCP_AVAILABLE:
                     header_name = key if isinstance(key, bytes) else str(key).encode()
                     if header_name.lower() == b"mcp-session-id":
                         session_id = value.decode() if isinstance(value, bytes) else str(value)
+                        known = session_id in _stateful_session_auth_contexts
                         if on_session_registered is not None:
                             on_session_registered(session_id)
                         auth_context_var.set(auth_user)
@@ -3474,12 +3475,11 @@ if MCP_AVAILABLE:
                         operations.global_mcp_server_manager.track_gateway_session(session_id)
                         if client_info is not None:
                             _stateful_session_client_info[session_id] = client_info
-                        if message.get("status") == 200:
+                        if message.get("status") == 200 and not known:
                             pending_start = (message, session_id)
                             return
                         break
             if pending_start is not None:
-                # A heartbeat can precede the first event on a slow upstream.
                 body: Final = message.get("body")
                 heartbeat: Final = (
                     isinstance(body, bytes)
